@@ -62,7 +62,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     add_user(user_id)
 
     text = (
-        "🎉 Welcome to ACE88 Announcement Bot\n\n"
+        "🎉 Welcome to NOVA55 Announcement Bot\n\n"
         "You will now receive:\n"
         "🔥 Free Credit Drops\n"
         "🔥 Limited Bonus Alerts\n"
