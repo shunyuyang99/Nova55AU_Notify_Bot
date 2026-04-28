@@ -6,12 +6,14 @@ from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
 DATABASE_URL = os.environ.get("DATABASE_URL")
-ADMIN_ID = int(os.environ.get("ADMIN_ID"))
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
 SEND_DELAY = 0.08  # 每条消息间隔，人数多时更稳
 
+
 def get_connection():
     return psycopg.connect(DATABASE_URL)
+
 
 def init_db():
     conn = get_connection()
@@ -25,6 +27,7 @@ def init_db():
     cur.close()
     conn.close()
 
+
 def add_user(chat_id):
     conn = get_connection()
     cur = conn.cursor()
@@ -36,6 +39,7 @@ def add_user(chat_id):
     cur.close()
     conn.close()
 
+
 def get_all_users():
     conn = get_connection()
     cur = conn.cursor()
@@ -44,6 +48,7 @@ def get_all_users():
     cur.close()
     conn.close()
     return [row[0] for row in rows]
+
 
 def get_user_count():
     conn = get_connection()
@@ -54,8 +59,10 @@ def get_user_count():
     conn.close()
     return count
 
+
 def is_admin(user_id: int) -> bool:
     return user_id == ADMIN_ID
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -72,6 +79,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(text)
 
+
 async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("You are not allowed to use this command.")
@@ -79,6 +87,7 @@ async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     total = get_user_count()
     await update.message.reply_text(f"Total users: {total}")
+
 
 async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
@@ -103,7 +112,8 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             await context.bot.send_message(chat_id=user_id, text=message)
             success += 1
-        except Exception:
+        except Exception as e:
+            print(f"Failed to send text to {user_id}: {e}")
             failed += 1
 
         await asyncio.sleep(SEND_DELAY)
@@ -112,21 +122,34 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Text broadcast completed.\n\nSuccess: {success}\nFailed: {failed}"
     )
 
+
 async def broadcastphoto(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("You are not allowed to use this command.")
         return
 
-    # 用法:
-    # /broadcastphoto https://image-url.com/abc.jpg caption here
-    if len(context.args) < 1:
+    photo = None
+    caption = ""
+
+    # 方法 1：Reply 一张图片，然后输入 /broadcastphoto 文案
+    if update.message.reply_to_message and update.message.reply_to_message.photo:
+        photo = update.message.reply_to_message.photo[-1].file_id
+        caption = " ".join(context.args).strip()
+
+    # 方法 2：/broadcastphoto 图片URL 文案
+    elif len(context.args) >= 1:
+        photo = context.args[0].strip()
+        caption = " ".join(context.args[1:]).strip()
+
+    else:
         await update.message.reply_text(
-            "Usage:\n/broadcastphoto IMAGE_URL caption here"
+            "Usage:\n\n"
+            "1. Reply to a photo with:\n"
+            "/broadcastphoto caption here\n\n"
+            "2. Or use image URL:\n"
+            "/broadcastphoto IMAGE_URL caption here"
         )
         return
-
-    photo_url = context.args[0].strip()
-    caption = " ".join(context.args[1:]).strip()
 
     users = get_all_users()
     success = 0
@@ -140,11 +163,12 @@ async def broadcastphoto(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             await context.bot.send_photo(
                 chat_id=user_id,
-                photo=photo_url,
+                photo=photo,
                 caption=caption if caption else None
             )
             success += 1
-        except Exception:
+        except Exception as e:
+            print(f"Failed to send photo to {user_id}: {e}")
             failed += 1
 
         await asyncio.sleep(SEND_DELAY)
@@ -152,6 +176,7 @@ async def broadcastphoto(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"Photo broadcast completed.\n\nSuccess: {success}\nFailed: {failed}"
     )
+
 
 def main():
     init_db()
@@ -165,6 +190,7 @@ def main():
 
     print("Bot running...")
     app.run_polling()
+
 
 if __name__ == "__main__":
     main()
