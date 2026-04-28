@@ -1,7 +1,7 @@
 import os
 import asyncio
 import psycopg
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
@@ -77,7 +77,17 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Stay tuned and good luck 🍀"
     )
 
-    await update.message.reply_text(text)
+    # 👉 按钮（改成你的 link）
+    keyboard = [
+        [
+            InlineKeyboardButton("📢 Join Channel", url="https://t.me/nova55aus"),
+            InlineKeyboardButton("👥 Join Group", url="https://t.me/nova55ausgroup"),
+        ]
+    ]
+
+    reply_markup = InlineKeyboardMarkup(keyboard)
+
+    await update.message.reply_text(text, reply_markup=reply_markup)
 
 
 async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
